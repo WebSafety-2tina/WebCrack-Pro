@@ -9,6 +9,9 @@ This is a modernized version of the WebCrack tool with improved structure,
 enhanced CAPTCHA recognition, and better code organization.
 """
 
+# 首先导入兼容性修复模块
+from src.utils.image_compat import *
+
 import os
 import sys
 import datetime
