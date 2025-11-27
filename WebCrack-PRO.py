@@ -109,7 +109,7 @@ def run_single_task(task_id, url, config):
 
 def run_batch_tasks(urls, config):
     """
-    运行批量暴力破解任务（不使用多线程处理多个URL）
+    运行批量暴力破解任务（支持多线程处理多个URL）
     
     Args:
         urls (list): URL列表
@@ -118,20 +118,38 @@ def run_batch_tasks(urls, config):
     total_tasks = len(urls)
     print(f"总任务数: {total_tasks}")
     
-    # 不再询问用户是否使用多线程处理多个URL
-    max_workers = 1
-    print("逐个处理URL任务，每个URL内部可使用多线程加速暴力破解")
+    # 从配置中获取多线程设置
+    max_workers = config.get("brute_force", {}).get("batch_max_workers", 1)
+    print(f"使用 {max_workers} 个线程并行处理URL")
     
     start_time = datetime.datetime.now()
     
-    # 单线程执行任务，一个任务完成后再进行下一个
-    # 但每个任务内部可以使用多线程进行暴力破解
-    for i, url in enumerate(urls, 1):
-        try:
-            run_single_task(i, url, config)
-        except Exception as e:
-            print(f"任务 {i} 处理URL {url} 时出错: {e}")
-    
+    if max_workers > 1:
+        # 使用多线程处理多个URL
+        print("使用多线程并行处理多个URL")
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            # 创建任务
+            future_to_url = {
+                executor.submit(run_single_task, i, url, config): (i, url)
+                for i, url in enumerate(urls, 1)
+            }
+            
+            # 等待所有任务完成
+            for future in as_completed(future_to_url):
+                task_id, url = future_to_url[future]
+                try:
+                    future.result()
+                except Exception as e:
+                    print(f"任务 {task_id} 处理URL {url} 时出错: {e}")
+    else:
+        # 单线程顺序处理
+        print("逐个处理URL任务，每个URL内部可使用多线程加速暴力破解")
+        for i, url in enumerate(urls, 1):
+            try:
+                run_single_task(i, url, config)
+            except Exception as e:
+                print(f"任务 {i} 处理URL {url} 时出错: {e}")
+
     end_time = datetime.datetime.now()
     print(f'所有任务已完成! 耗时: {end_time - start_time}')
 
@@ -151,7 +169,7 @@ def main():
     set_proxy(config)
     
     # 选择模式
-    mode_choice = input("请选择模式 (1: 简单模式 2: 复杂模式): ").strip()
+    mode_choice = input("请选择模式 (1: 简单模式 2: 复杂模式 3: 测试模式): ").strip()
     if mode_choice == "1":
         # 简单模式 - 只使用基础字典中的用户名和password_list.txt中的密码
         config["dictionary"]["file"]["enabled"] = False  # 禁用文件字典
@@ -163,6 +181,14 @@ def main():
         config["dictionary"]["file"]["username_file"] = "username.txt"
         config["dictionary"]["file"]["password_file"] = "password.txt"
         print("已选择复杂模式")
+    elif mode_choice == "3":
+        # 测试模式 - 使用最小字典快速测试
+        config["dictionary"]["base"]["username_list"] = ["admin"]
+        config["dictionary"]["base"]["password_list"] = ["123456", "password"]
+        config["dictionary"]["file"]["enabled"] = False
+        config["dictionary"]["domain"]["enabled"] = False
+        config["brute_force"]["timeout"] = 5  # 缩短超时时间
+        print("已选择测试模式")
     else:
         print("无效选择，使用默认设置")
     

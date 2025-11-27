@@ -59,6 +59,7 @@ def load_config():
             "test_password": "length_test",
             "requests_proxies": {},
             "max_workers": 1,  # 添加多线程工作数配置
+            "batch_max_workers": 1,  # 添加批量处理多线程工作数配置
             "fail_words": [
                 '密码错误', '重试', '不正确', '密码有误', '不成功', '重新输入', '不存在', 
                 '登录失败', '登陆失败', '密码或安全问题错误', 'history.go', 'history.back',
