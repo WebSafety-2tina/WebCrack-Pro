@@ -365,13 +365,16 @@ class BruteForceTask:
         total_attempts = len(username_dict) * len(password_dict)
         attempt_count = 0
         
+        # 限制尝试次数不超过100次
+        max_attempts = min(100, total_attempts)
+        
         for username in username_dict:
             for password in password_dict:
                 is_valid = True
                 password = password.replace('{user}', username)
                 attempt_count += 1
                 
-                Info(f"[*] {self.url} 进度: ({attempt_count}/{total_attempts}) 正在测试: {username} {password}")
+                Info(f"[*] {self.url} 进度: ({attempt_count}/{max_attempts}) 正在测试: {username} {password}")
                 
                 try:
                     res = self._brute_force_request(session, username, password)
@@ -409,6 +412,15 @@ class BruteForceTask:
                         return username, password
                 else:
                     continue
+                
+                # 检查是否达到最大尝试次数
+                if attempt_count >= max_attempts:
+                    Info(f"[*] 已达到最大尝试次数限制 {max_attempts}，停止爆破: {self.url}")
+                    break
+            
+            # 检查是否达到最大尝试次数
+            if attempt_count >= max_attempts:
+                break
                     
         return False, False
     
@@ -431,6 +443,9 @@ class BruteForceTask:
         attempt_count = 0
         found_credentials = [False, False]  # 用于存储找到的凭据
         
+        # 限制尝试次数不超过100次
+        max_attempts = min(100, total_attempts)
+        
         # 线程安全的计数器
         attempt_counter_lock = threading.Lock()
         
@@ -440,6 +455,10 @@ class BruteForceTask:
             for password in password_dict:
                 test_combinations.append((username, password))
         
+        # 限制测试组合数量
+        if len(test_combinations) > max_attempts:
+            test_combinations = test_combinations[:max_attempts]
+        
         def test_credential(username, password):
             nonlocal attempt_count
             # 线程安全地增加计数器
@@ -447,9 +466,13 @@ class BruteForceTask:
                 attempt_count += 1
                 local_attempt_count = attempt_count
             
+            # 检查是否超过最大尝试次数
+            if local_attempt_count > max_attempts:
+                return None, None, True  # 停止信号
+            
             password = password.replace('{user}', username)
             
-            Info(f"[*] {self.url} 进度: ({local_attempt_count}/{total_attempts}) 正在测试: {username} {password}")
+            Info(f"[*] {self.url} 进度: ({local_attempt_count}/{max_attempts}) 正在测试: {username} {password}")
             
             try:
                 res = self._brute_force_request(session, username, password)
