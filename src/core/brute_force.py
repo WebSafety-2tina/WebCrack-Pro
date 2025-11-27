@@ -10,6 +10,10 @@ import requests
 import time
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import concurrent.futures
+import tempfile
+import os
+import uuid
 
 try:
     import ddddocr
@@ -236,11 +240,33 @@ class BruteForceTask:
                 )
                 
                 if response.status_code == 200:
-                    # 使用ddddocr识别验证码
-                    ocr = ddddocr.DdddOcr()
-                    captcha_text = ocr.classification(response.content)
-                    Info(f"[*] 新验证码识别结果: {captcha_text}")
-                    return captcha_text
+                    # 创建临时文件来存储验证码图片
+                    temp_file_path = None
+                    try:
+                        # 创建临时文件
+                        temp_fd, temp_file_path = tempfile.mkstemp(suffix='.png')
+                        with os.fdopen(temp_fd, 'wb') as tmp_file:
+                            tmp_file.write(response.content)
+                        
+                        # 使用ddddocr识别验证码
+                        ocr = ddddocr.DdddOcr()
+                        with open(temp_file_path, 'rb') as f:
+                            image_bytes = f.read()
+                        captcha_text = ocr.classification(image_bytes)
+                        
+                        Info(f"[*] 新验证码识别结果: {captcha_text}")
+                        
+                        # 删除临时文件
+                        if temp_file_path and os.path.exists(temp_file_path):
+                            os.remove(temp_file_path)
+                        
+                        return captcha_text
+                    except Exception as e:
+                        Error(f"[-] 验证码识别过程中出错: {str(e)}")
+                        # 确保临时文件被删除
+                        if temp_file_path and os.path.exists(temp_file_path):
+                            os.remove(temp_file_path)
+                        return None
                 else:
                     Error(f"[-] 下载验证码图片失败，状态码: {response.status_code}")
             except Exception as e:
