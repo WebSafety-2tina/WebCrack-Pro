@@ -6,6 +6,9 @@
 处理核心暴力破解功能
 """
 
+# 首先导入兼容性修复模块
+from ..utils.image_compat import *
+
 import requests
 import time
 import threading
@@ -15,6 +18,7 @@ import tempfile
 import os
 import uuid
 
+# 在导入其他模块前修复兼容性问题后，再导入ddddocr
 try:
     import ddddocr
     DDDDOCR_AVAILABLE = True
