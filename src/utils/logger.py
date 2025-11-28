@@ -14,7 +14,8 @@ from datetime import datetime
 # 定义 ANSI 颜色代码
 RESET = '\033[0m'
 GREEN = '\033[92m'
-PURPLE = '\033[95m'
+RED = '\033[91m'
+YELLOW = '\033[93m'
 
 
 class Logger:
@@ -79,48 +80,48 @@ class Logger:
     
     def info(self, message):
         """
-        记录信息日志
+        记录信息日志（黄色显示 + 🟡）
         
         Args:
             message (str): 要记录的消息
         """
         timestamp = self._get_timestamp()
         if self.task_id is not None:
-            log_message = f"{timestamp}  任务ID: {self.task_id} {message}"
+            log_message = f"{timestamp} 🟡 任务ID: {self.task_id} {message}"
         else:
-            log_message = f"{timestamp}  {message}"
+            log_message = f"{timestamp} 🟡 {message}"
             
-        print(log_message)
+        print(YELLOW + log_message + RESET)
         self._write_log(self.log_file, log_message)
     
     def error(self, message):
         """
-        记录错误日志（紫色显示）
+        记录错误日志（红色显示 + 🔴）
         
         Args:
             message (str): 要记录的错误消息
         """
         timestamp = self._get_timestamp()
         if self.task_id is not None:
-            log_message = f"{timestamp}  任务ID: {self.task_id} {message}"
+            log_message = f"{timestamp} 🔴 任务ID: {self.task_id} {message}"
         else:
-            log_message = f"{timestamp}  {message}"
+            log_message = f"{timestamp} 🔴 {message}"
             
-        print(PURPLE + log_message + RESET)
+        print(RED + log_message + RESET)
         self._write_log(self.log_file, log_message)
     
     def success(self, message):
         """
-        记录成功日志（绿色显示）
+        记录成功日志（绿色显示 + 🟢）
         
         Args:
             message (str): 要记录的成功消息
         """
         timestamp = self._get_timestamp()
         if self.task_id is not None:
-            log_message = f"{timestamp}  任务ID: {self.task_id} {message}"
+            log_message = f"{timestamp} 🟢 任务ID: {self.task_id} {message}"
         else:
-            log_message = f"{timestamp}  {message}"
+            log_message = f"{timestamp} 🟢 {message}"
             
         print(GREEN + log_message + RESET)
         self._write_log(self.success_file, log_message)

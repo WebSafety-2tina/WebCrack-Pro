@@ -28,7 +28,8 @@ def print_banner():
     """Print the application banner with color and compact ASCII art"""
     # 定义 ANSI 颜色代码
     GREEN = '\033[92m'
-    YELLOW = '\033[33m'  # 更黄的金色
+    YELLOW = '\033[33m'
+    BLUE = '\033[96m'  # 使用青色作为蓝色，在黑色背景下更清晰
     RESET = '\033[0m'
 
     # 使用pyfiglet生成ASCII艺术标题
@@ -37,15 +38,62 @@ def print_banner():
 
     # 缩小并美化 ASCII 艺术标题
     banner = f'''
-{YELLOW}[*]WEB后台弱口令和万能密码检测工具
+{BLUE}[*]WEB后台弱口令和万能密码检测工具
 [*]根据https://github.com/yzddmr6/WebCrack/进行升级
 [*]原作者: @yzddmr6 & AI
 [*]BY: @WebSafety-2tina & AI
 [*]Github:https://github.com/WebSafety-2tina/WebCrack-PRO
 [*]增加:1.增加更多的UA 2.增加https代理模式 3.增加更多字典 4.增加多线程模式
-'''
+{RESET}'''
 
     print(banner)
+
+
+def get_display_width(text):
+    """
+    计算字符串显示宽度 (中文算2)
+    
+    Args:
+        text (str): 文本
+        
+    Returns:
+        int: 显示宽度
+    """
+    width = 0
+    for char in text:
+        # 简单判断中文范围
+        if '\u4e00' <= char <= '\u9fff':
+            width += 2
+        else:
+            width += 1
+    return width
+
+
+def print_box(title, content="", width=80, color='\033[96m'):
+    """
+    打印带边框的文本
+    
+    Args:
+        title (str): 标题
+        content (str): 内容
+        width (int): 宽度
+        color (str): 颜色代码
+    """
+    print(color + "╭" + "─" * (width - 2) + "╮")
+    
+    # 处理标题
+    title_width = get_display_width(title)
+    padding = width - 4 - title_width
+    print(f"│ {title}{' ' * max(0, padding)} │")
+    
+    if content:
+        for line in content.split('\n'):
+            line_width = get_display_width(line)
+            padding = width - 4 - line_width
+            print(f"│ {line}{' ' * max(0, padding)} │")
+            
+    print("╰" + "─" * (width - 2) + "╯")
+    # 不重置颜色，以便后续输入也使用该颜色
 
 
 def load_urls_from_file(file_path):
@@ -82,19 +130,62 @@ def set_proxy(config):
     Args:
         config (dict): 配置字典
     """
+    print_box("代理设置 / Proxy Settings")
     proxy_choice = input("是否使用代理? (y/n): ").strip().lower()
+    
     if proxy_choice == 'y':
-        proxy_addr = input("请输入代理地址 (例如: 127.0.0.1:8080): ").strip()
+        print("\n支持 HTTP/HTTPS/SOCKS5 代理")
+        print("格式示例: 127.0.0.1:8080 或 socks5://127.0.0.1:1080")
+        proxy_addr = input("请输入代理地址: ").strip()
+        
         if proxy_addr:
-            config["brute_force"]["requests_proxies"] = {
-                "http": f"http://{proxy_addr}",
-                "https": f"https://{proxy_addr}"
-            }
+            # 检查是否包含协议前缀
+            if '://' not in proxy_addr:
+                # 默认为HTTP代理
+                proxies = {
+                    "http": f"http://{proxy_addr}",
+                    "https": f"http://{proxy_addr}"
+                }
+            else:
+                # 支持 socks5://, http:// 等
+                scheme = proxy_addr.split('://')[0]
+                proxies = {
+                    "http": proxy_addr,
+                    "https": proxy_addr
+                }
+                
+            config["brute_force"]["requests_proxies"] = proxies
             print(f"代理已设置为: {proxy_addr}")
+            
+            # 如果是SOCKS代理，提示用户可能需要安装依赖
+            if 'socks' in proxy_addr:
+                try:
+                    import socks
+                except ImportError:
+                    print("\n[!] 检测到SOCKS代理，但未安装 'pysocks' 库。")
+                    print("请运行: pip install pysocks")
         else:
             print("代理地址为空，将不使用代理。")
     else:
         print("将不使用代理。")
+        # 显式禁用代理，防止requests使用系统环境变量中的代理设置
+        config["brute_force"]["requests_proxies"] = {
+            "http": None,
+            "https": None
+        }
+        
+        # 强制清除系统环境变量中的代理设置
+        proxy_vars = [
+            'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY',
+            'http_proxy', 'https_proxy', 'all_proxy'
+        ]
+        for var in proxy_vars:
+            if var in os.environ:
+                os.environ.pop(var)
+                print(f"已清除环境变量: {var}")
+    
+    # 重置颜色
+    print('\033[0m')
 
 
 def run_single_task(task_id, url, config):
@@ -172,7 +263,8 @@ def main():
     set_proxy(config)
     
     # 选择模式
-    mode_choice = input("请选择模式 (1: 简单模式 2: 复杂模式 3: 测试模式): ").strip()
+    print_box("模式选择 / Mode Selection", "1: 简单模式 (Simple)\n2: 复杂模式 (Complex)\n3: 测试模式 (Test)")
+    mode_choice = input("请选择模式 (1/2/3): ").strip()
     if mode_choice == "1":
         # 简单模式 - 只使用基础字典中的用户名和password_list.txt中的密码
         config["dictionary"]["file"]["enabled"] = False  # 禁用文件字典
@@ -194,9 +286,29 @@ def main():
         print("已选择测试模式")
     else:
         print("无效选择，使用默认设置")
+    print('\033[0m') # 重置颜色
+    
+    # 设置线程数
+    print_box("线程设置 / Thread Settings")
+    try:
+        thread_input = input("请输入线程数 (默认为10): ").strip()
+        if thread_input:
+            thread_count = int(thread_input)
+            if thread_count > 0:
+                config["brute_force"]["max_workers"] = thread_count
+                print(f"线程数已设置为: {thread_count}")
+            else:
+                print("线程数必须大于0，使用默认值")
+        else:
+            print("使用默认线程数: 10")
+    except ValueError:
+        print("输入无效，使用默认线程数: 10")
+    print('\033[0m') # 重置颜色
     
     # 获取URL输入
+    print_box("目标设置 / Target Settings")
     url_input = input('请输入URL文件名或单个URL:\n').strip()
+    print('\033[0m') # 重置颜色
     
     if '://' in url_input:
         # 单个URL

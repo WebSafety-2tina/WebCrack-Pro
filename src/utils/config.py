@@ -62,7 +62,7 @@ def load_config():
             "test_username": "admin",
             "test_password": "length_test",
             "requests_proxies": {},
-            "max_workers": 1,  # 添加多线程工作数配置
+            "max_workers": 10,  # 添加多线程工作数配置
             "batch_max_workers": 1,  # 添加批量处理多线程工作数配置
             "fail_words": [
                 '密码错误', '重试', '不正确', '密码有误', '不成功', '重新输入', '不存在', 
@@ -71,7 +71,10 @@ def load_config():
                 'http://zhuji.360.cn/guard/firewall/stopattack.html', 'D盾_拦截提示', 
                 '用户不存在', '非法', '百度云加速', '安全威胁', '防火墙', '黑客', '不合法', 
                 'Denied', '尝试次数', 'http://safe.webscan.360.cn/stopattack.html', 
-                "Illegal operation", "服务器安全狗防护验证页面"
+                "Illegal operation", "服务器安全狗防护验证页面", "Login failed", "Invalid",
+                "Access Denied", "Authentication failed", "Incorrect password",
+                "User not found", "Sign in failed", "Log in failed", "Error",
+                "Warning", "禁止访问", "认证失败", "账号或密码错误"
             ]
         },
         
@@ -193,6 +196,96 @@ def load_config():
                 "die_flag": "",
                 "alert": 0,
                 "note": "phpmyadmin测试"
+            },
+            "wordpress": {
+                "name": "wordpress",
+                "keywords": "wp-login.php",
+                "captcha": 0,
+                "sqlin_able": 0,
+                "success_flag": "wp-admin",
+                "die_flag": "login_error",
+                "alert": 0,
+                "note": "WordPress测试"
+            },
+            "joomla": {
+                "name": "joomla",
+                "keywords": "Joomla!",
+                "captcha": 0,
+                "sqlin_able": 0,
+                "success_flag": "task=login",
+                "die_flag": "alert-error",
+                "alert": 0,
+                "note": "Joomla测试"
+            },
+            "drupal": {
+                "name": "drupal",
+                "keywords": "Drupal",
+                "captcha": 0,
+                "sqlin_able": 0,
+                "success_flag": "user/logout",
+                "die_flag": "Unrecognized username or password",
+                "alert": 0,
+                "note": "Drupal测试"
+            },
+            "tomcat": {
+                "name": "tomcat",
+                "keywords": "Tomcat",
+                "captcha": 0,
+                "sqlin_able": 0,
+                "success_flag": "Tomcat Web Application Manager",
+                "die_flag": "401 Unauthorized",
+                "alert": 0,
+                "note": "Tomcat Manager测试"
+            },
+            "weblogic": {
+                "name": "weblogic",
+                "keywords": "Hypertext Transfer Protocol",
+                "captcha": 0,
+                "sqlin_able": 0,
+                "success_flag": "Welcome to WebLogic Application Server",
+                "die_flag": "Authentication Failed",
+                "alert": 0,
+                "note": "WebLogic测试"
+            },
+            "jboss": {
+                "name": "jboss",
+                "keywords": "JBoss",
+                "captcha": 0,
+                "sqlin_able": 0,
+                "success_flag": "JBoss Management Console",
+                "die_flag": "401 Unauthorized",
+                "alert": 0,
+                "note": "JBoss测试"
+            },
+            "jenkins": {
+                "name": "jenkins",
+                "keywords": "Jenkins",
+                "captcha": 0,
+                "sqlin_able": 0,
+                "success_flag": "href=\"/logout\"",
+                "die_flag": "Invalid username or password",
+                "alert": 0,
+                "note": "Jenkins测试"
+            },
+            "gitlab": {
+                "name": "gitlab",
+                "keywords": "GitLab",
+                "captcha": 0,
+                "sqlin_able": 0,
+                "success_flag": "href=\"/users/sign_out\"",
+                "die_flag": "Invalid Login or password",
+                "alert": 0,
+                "note": "GitLab测试"
+            },
+            "zabbix": {
+                "name": "zabbix",
+                "keywords": "Zabbix",
+                "captcha": 0,
+                "sqlin_able": 0,
+                "success_flag": "href=\"index.php?reconnect=1\"",
+                "die_flag": "Incorrect user name or password",
+                "alert": 0,
+                "note": "Zabbix测试"
             }
         }
     }

@@ -97,7 +97,11 @@ class PageParser:
         from src.utils.header_generator import get_random_headers
         
         try:
-            res = requests.get(
+            # 使用session并禁用trust_env以忽略系统代理
+            session = requests.Session()
+            session.trust_env = False
+            
+            res = session.get(
                 self.url, 
                 timeout=self.timeout, 
                 verify=False, 
@@ -316,10 +320,12 @@ class PageParser:
 
         if action_path.startswith('http'):  # 绝对路径
             path = action_path
+        elif action_path.startswith('javascript:'): # 处理javascript:void(0)等情况
+            path = url
         elif action_path.startswith('/'):  # 根路径
             root_path = res.scheme + '://' + res.netloc
             path = root_path + action_path
-        elif action_path == '':  # 空action
+        elif action_path == '' or action_path == '#':  # 空action或#
             path = url
         else:  # 相对路径
             relative_path = url.rstrip(url.split('/')[-1])

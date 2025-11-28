@@ -30,7 +30,7 @@ requests.packages.urllib3.disable_warnings(InsecureRequestWarning)
 
 from .page_parser import PageParser
 from ..utils.dict_generator import generate_dictionary, generate_sql_injection_dict
-from ..utils.logger import Info, Error, Success
+from ..utils.logger import Info, Error, Success, GREEN, RESET
 
 
 def _get_response_length(response):
@@ -72,6 +72,21 @@ class BruteForceTask:
         self.session = None
         self.request_count = 0  # 添加请求计数器
         self.ua_change_interval = 200  # UA更换间隔
+        
+        # 初始化OCR
+        self.ocr = None
+        if DDDDOCR_AVAILABLE:
+            try:
+                # 尝试抑制ONNX Runtime警告
+                import onnxruntime as ort
+                ort.set_default_logger_severity(3)
+            except ImportError:
+                pass
+            
+            try:
+                self.ocr = ddddocr.DdddOcr()
+            except Exception as e:
+                Error(f"OCR初始化失败: {e}")
     
     def run(self, task_id, url):
         """
@@ -94,6 +109,7 @@ class BruteForceTask:
         try:
             # 创建独立的会话对象
             self.session = requests.Session()
+            self.session.trust_env = False
             
             # 解析页面
             self.parser = PageParser(self.url, self.config)
@@ -185,7 +201,8 @@ class BruteForceTask:
         if (self.config["captcha"]["enabled"] and DDDDOCR_AVAILABLE and 
             self.parser.captcha_input_name):
             try:
-                captcha_value = self._get_captcha_value()
+                # 传入当前session以保持同步
+                captcha_value = self._get_captcha_value(session)
                 if captcha_value:
                     data[self.parser.captcha_input_name] = captcha_value
             except Exception as e:
@@ -196,28 +213,47 @@ class BruteForceTask:
         if self.request_count % self.ua_change_interval == 1:  # 第1, 201, 401...次请求时更换UA
             Info(f"[*] 第 {self.request_count} 次请求，更换User-Agent")
         
-        try:
-            res = session.post(
-                url=path, 
-                data=data, 
-                headers=get_random_headers(self.config), 
-                timeout=self.timeout, 
-                verify=False,
-                allow_redirects=True, 
-                proxies=self.requests_proxies
-            )
-            time.sleep(self.delay)
-            res.encoding = res.apparent_encoding
-            return res
-        except requests.exceptions.RequestException as e:
-            Error(f"请求出错: {str(e)}")
-            # 返回默认响应对象
-            res = requests.Response()
-            res.status_code = 500
-            res._content = b""
-            return res
+        # 重试机制
+        max_retries = 3
+        # 用户要求卡顿5秒就跳过，所以设置超时为5秒
+        current_timeout = 5
+        
+        for attempt in range(max_retries):
+            try:
+                res = session.post(
+                    url=path, 
+                    data=data, 
+                    headers=get_random_headers(self.config), 
+                    timeout=current_timeout, 
+                    verify=False,
+                    allow_redirects=True, 
+                    proxies=self.requests_proxies
+                )
+                time.sleep(self.delay)
+                res.encoding = res.apparent_encoding
+                return res
+            except requests.exceptions.Timeout:
+                # 超时直接跳过，不重试
+                Error(f"请求超时({current_timeout}s)，跳过当前尝试")
+                res = requests.Response()
+                res.status_code = 500
+                res._content = b""
+                return res
+            except requests.exceptions.RequestException as e:
+                if attempt < max_retries - 1:
+                    # 如果不是最后一次尝试，则等待后重试
+                    time.sleep(2)
+                    continue
+                else:
+                    # 最后一次尝试仍然失败
+                    Error(f"请求出错 (已重试{max_retries}次): {str(e)}")
+                    # 返回默认响应对象
+                    res = requests.Response()
+                    res.status_code = 500
+                    res._content = b""
+                    return res
     
-    def _get_captcha_value(self):
+    def _get_captcha_value(self, session=None):
         """
         获取新验证码值
         
@@ -229,13 +265,21 @@ class BruteForceTask:
             
         if hasattr(self.parser, 'captcha_img_url') and self.parser.captcha_img_url:
             try:
-                Info(f"[*] 获取新验证码图片: {self.parser.captcha_img_url}")
+                # Info(f"[*] 获取新验证码图片: {self.parser.captcha_img_url}")
                 
                 from ..utils.header_generator import get_random_headers
                 
                 # 下载验证码图片
                 headers = get_random_headers(self.config)
-                response = requests.get(
+                
+                # 使用传入的session或requests
+                if session:
+                    req_lib = session
+                else:
+                    req_lib = requests.Session()
+                    req_lib.trust_env = False
+                
+                response = req_lib.get(
                     self.parser.captcha_img_url, 
                     headers=headers,
                     timeout=self.timeout, 
@@ -252,19 +296,23 @@ class BruteForceTask:
                         with os.fdopen(temp_fd, 'wb') as tmp_file:
                             tmp_file.write(response.content)
                         
-                        # 使用ddddocr识别验证码
-                        ocr = ddddocr.DdddOcr()
-                        with open(temp_file_path, 'rb') as f:
-                            image_bytes = f.read()
-                        captcha_text = ocr.classification(image_bytes)
-                        
-                        Info(f"[*] 新验证码识别结果: {captcha_text}")
-                        
-                        # 删除临时文件
-                        if temp_file_path and os.path.exists(temp_file_path):
-                            os.remove(temp_file_path)
-                        
-                        return captcha_text
+                        # 使用预初始化的OCR实例识别验证码
+                        if self.ocr:
+                            with open(temp_file_path, 'rb') as f:
+                                image_bytes = f.read()
+                            captcha_text = self.ocr.classification(image_bytes)
+                            
+                            # Info(f"[*] 新验证码识别结果: {captcha_text}")
+                            # 使用绿色显示成功信息，不输出具体值
+                            # print(f"{GREEN}[*] 获取验证码成功{RESET}")
+                            
+                            # 删除临时文件
+                            if temp_file_path and os.path.exists(temp_file_path):
+                                os.remove(temp_file_path)
+                            
+                            return captcha_text
+                        else:
+                            return None
                     except Exception as e:
                         Error(f"[-] 验证码识别过程中出错: {str(e)}")
                         # 确保临时文件被删除
@@ -369,8 +417,9 @@ class BruteForceTask:
         total_attempts = len(username_dict) * len(password_dict)
         attempt_count = 0
         
-        # 限制尝试次数不超过100次
-        max_attempts = min(100, total_attempts)
+        # 移除尝试次数限制，尝试所有组合
+        # max_attempts = min(100, total_attempts)
+        max_attempts = total_attempts
         
         for username in username_dict:
             for password in password_dict:
@@ -447,8 +496,9 @@ class BruteForceTask:
         attempt_count = 0
         found_credentials = [False, False]  # 用于存储找到的凭据
         
-        # 限制尝试次数不超过100次
-        max_attempts = min(100, total_attempts)
+        # 移除尝试次数限制，尝试所有组合
+        # max_attempts = min(100, total_attempts)
+        max_attempts = total_attempts
         
         # 线程安全的计数器
         attempt_counter_lock = threading.Lock()
